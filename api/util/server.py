@@ -21,6 +21,7 @@ from util.queries import (
 )
 from util.postgres import get_db_connection
 from util.resume import process_resume, upsert_resume_embedding
+from util.embeddings import embed_texts, get_lambda_client
 from util.structs import (
     DEFAULT_USER_PROFILE,
     MassDownloadResumesRequest,
@@ -333,7 +334,7 @@ def recruiter_perform_search():
     try:
         data = ProfileSearchRequest(**json_body).model_dump()
         search_query = generate_search_query(
-            data["degreeOptions"], data["gpa"], data["graduationYears"], data["majors"]
+            data["degreeTypes"], data["gpa"], data["graduationYears"], data["majors"]
         )
         db_connection = get_db_connection(db_config, "resume_book_recruiter_search")
         with db_connection.transaction():
@@ -342,6 +343,9 @@ def recruiter_perform_search():
                 search_result = [
                     convert_dict_keys_snake_to_camel(x) for x in cur.fetchall()
                 ]
+        semantic_query = data["semantic_query"]
+        if semantic_query and search_result:
+            search_embedding = embed_texts([semantic_query], get_lambda_client())[0]
     except pydantic.ValidationError as e:
         return Response(
             status_code=403,

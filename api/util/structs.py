@@ -1,6 +1,8 @@
-from typing import List, Literal, Optional
-from pydantic import BaseModel, ConfigDict, EmailStr, AnyUrl, Field, HttpUrl
+from typing import List, Literal, Optional, Annotated
+from pydantic import BaseModel, ConfigDict, EmailStr, AnyUrl, Field, HttpUrl, StringConstraints
 from .oai import LENGTH_LIMIT
+
+TrimmedStr = Annotated[str, StringConstraints(strip_whitespace=True, max_length=500)]
 
 class DegreeListing(BaseModel):
     model_config = ConfigDict(extra="forbid")
@@ -31,10 +33,11 @@ class ResumeUploadPresignedRequest(BaseModel):
     file_size: int
 
 class ProfileSearchRequest(BaseModel):
-    degreeOptions: Optional[List[str]] = []
+    degreeTypes: Optional[List[str]] = []
     gpa: Optional[float] = 3.0
     graduationYears: Optional[List[str]] = []
     majors: Optional[List[str]] = []
+    semantic_query: Optional[TrimmedStr] = None
 
 class GenerateProfileRequest(BaseModel):
     resumeText: str = Field(..., max_length=LENGTH_LIMIT)
@@ -75,13 +78,13 @@ if __name__ == "__main__":
         username="johndoe",
         name="John Doe",
         email="john.doe@example.com",
-        linkedin="https://www.linkedin.com/in/johndoe",
+        linkedin=HttpUrl("https://www.linkedin.com/in/johndoe"),
         degrees=[degree],
         bio="A highly motivated student...",
         skills=["Python", "Data Analysis"],
         work_auth_required=True,
         sponsorship_required=False,
-        resumePdfUrl="https://example.com/resume.pdf"
+        resumePdfUrl=AnyUrl("https://example.com/resume.pdf")
     )
 
     print(student_profile)
