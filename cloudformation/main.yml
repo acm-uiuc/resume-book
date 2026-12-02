@@ -30,6 +30,11 @@ Parameters:
     AllowedPattern: ^[a-zA-Z0-9]+[a-zA-Z0-9-]+[a-zA-Z0-9]+$
     Default: infra-resume-book-auth-lambda
 
+  EmbeddingLambdaFunctionName:
+    Type: String
+    AllowedPattern: ^[a-zA-Z0-9]+[a-zA-Z0-9-]+[a-zA-Z0-9]+$
+    Default: infra-resume-book-embedding-lambda
+
 Conditions:
   IsProd: !Equals [!Ref RunEnvironment, 'prod']
 
@@ -59,6 +64,7 @@ Mappings:
       KindeValidClientId: fdacad7aea554755844105f5606da0f6
   EnvironmentToCidr:
     dev:
+      VpcId: vpc-0e51efe5d4efbebd7
       SecurityGroupIds:
         - sg-00443e61d39721a0d
         - sg-0e99aa1c1e4e9e5b6
@@ -66,12 +72,17 @@ Mappings:
         - subnet-0cd2b887e61f6edd8
         - subnet-065857a2bdf3a51aa
         - subnet-09e12f156435e4cc9
+      RouteTableIds:
+        - rtb-08880212e6cd60c80
     prod:
+      VpcId: vpc-04b5f9bd59a190f07
       SecurityGroupIds:
         - sg-066e3ae1d05e70fcd
       SubnetIds:
         - subnet-0cf33aff80b81eb1b
         - subnet-0cbe89f6ab2665610
+      RouteTableIds:
+        - rtb-042242832c6f30571
 
 Resources:
   ResumeBookApiLambdaFunctionWarmer:
@@ -88,7 +99,7 @@ Resources:
     Condition: IsProd
     Type: AWS::Serverless::Application
     DependsOn:
-      - ResumeBookApiLambdaFunction
+      - ResumeBookAuthLambdaFunction
     Properties:
       Location: ./warmer.yml
       Parameters:
@@ -103,6 +114,7 @@ Resources:
         LambdaFunctionName: !Ref LambdaFunctionName
         ResumeS3BucketName: !Ref ResumeS3BucketName
         AuthLambdaFunctionName: !Ref AuthLambdaFunctionName
+        EmbeddingLambdaFunctionName: !Ref EmbeddingLambdaFunctionName
 
   ResumeBookLogGroups:
     Type: AWS::Serverless::Application
@@ -111,6 +123,7 @@ Resources:
       Parameters:
         LambdaFunctionName: !Ref LambdaFunctionName
         AuthLambdaFunctionName: !Ref AuthLambdaFunctionName
+        EmbeddingLambdaFunctionName: !Ref EmbeddingLambdaFunctionName
         LogRetentionDays: !FindInMap [General, !Ref RunEnvironment, LogRetentionDays]
 
   # Since having a Lambda in a VPC disables IPv4 network access to WAN
@@ -166,6 +179,7 @@ Resources:
         Variables:
           RunEnvironment: !Ref RunEnvironment
           ValidCorsOrigins: !Join [",", !FindInMap [ApiGwConfig, !Ref RunEnvironment, ValidCorsOrigins]]
+          EmbeddingLambdaFunctionName: !Ref EmbeddingLambdaFunctionName
       VpcConfig: 
         Ipv6AllowedForDualStack: True
         SecurityGroupIds: !FindInMap [EnvironmentToCidr, !Ref RunEnvironment, SecurityGroupIds]
@@ -199,6 +213,23 @@ Resources:
           RunEnvironment: !Ref RunEnvironment
           AadValidClientId: !FindInMap [ApiGwConfig, !Ref RunEnvironment, AadValidClientId]
           KindeValidClientId: !FindInMap [ApiGwConfig, !Ref RunEnvironment, KindeValidClientId]
+
+  ResumeBookEmbeddingLambdaFunction:
+    Type: AWS::Serverless::Function
+    DependsOn:
+      - ResumeBookLogGroups
+    Properties:
+      Architectures:
+        - arm64
+      CodeUri: ../embeddings
+      Runtime: python3.12
+      Description: Resume Book Embedding Lambda
+      FunctionName: !Ref EmbeddingLambdaFunctionName
+      Handler: app.lambda_handler
+      MemorySize: 256
+      Role: !GetAtt ResumeBookIAMRoles.Outputs.EmbeddingFunctionRoleArn
+      Timeout: 30
+
  
 # API Gateway
   ResumeBookApiGateway:
@@ -405,6 +436,16 @@ Resources:
           - ":"
           - !Ref ResumeBookApiGateway
           - "/*/*/*"
+
+  ResumeBookS3VpcEndpoint:
+    Type: AWS::EC2::VPCEndpoint 
+    DependsOn:
+      - ResumeBookApiLambdaFunction
+    Properties:
+      ServiceName: !Sub "com.amazonaws.${AWS::Region}.s3"
+      VpcId: !FindInMap [EnvironmentToCidr, !Ref RunEnvironment, VpcId]
+      VpcEndpointType: Gateway
+      RouteTableIds: !FindInMap [EnvironmentToCidr, !Ref RunEnvironment, RouteTableIds]
 
   # S3 Bucket
   ResumeStorageS3Bucket:

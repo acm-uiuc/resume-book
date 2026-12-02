@@ -46,6 +46,7 @@ def test_default_profile(api_client, jwt_generator):
         "skills": ["Python", "Java", "C++"],
         "work_auth_required": False,
         "sponsorship_required": False,
+        "attendedEvents": [],
     }
 
 
@@ -121,7 +122,7 @@ def test_valid_profile(api_client, jwt_generator):
         data=json.dumps(profile),
     )
     assert response.status_code == 201
-    assert response.json() == {"message": "Profile saved"}
+    assert response.json() == {"message": "Profile saved", "resumeProcessingStatus": "skipped"}
     response = api_client.get(
         "/api/v1/student/profile",
         headers={"Authorization": f"Bearer {jwt}", "Content-Type": "application/json"},
@@ -129,6 +130,8 @@ def test_valid_profile(api_client, jwt_generator):
     original_response = response.json()
     assert "resumePdfUrl" in original_response
     profile["resumePdfUrl"] = original_response["resumePdfUrl"]
+    # New test users have no event RSVPs in core's table.
+    profile["attendedEvents"] = []
     assert response.status_code == 200
     assert original_response == profile
     # TODO: Test deleting the profile (test cleanup)
@@ -155,7 +158,7 @@ def test_valid_profile_sparse(api_client, jwt_generator):
         data=json.dumps(profile),
     )
     assert response.status_code == 201
-    assert response.json() == {"message": "Profile saved"}
+    assert response.json() == {"message": "Profile saved", "resumeProcessingStatus": "skipped"}
     response = api_client.get(
         "/api/v1/student/profile",
         headers={"Authorization": f"Bearer {jwt}", "Content-Type": "application/json"},
@@ -166,6 +169,8 @@ def test_valid_profile_sparse(api_client, jwt_generator):
     profile["github"] = ""
     profile["linkedin"] = ""
     profile["website"] = ""
+    # New test users have no event RSVPs in core's table.
+    profile["attendedEvents"] = []
     assert response.status_code == 200
     assert original_response == profile
     # TODO: Test deleting the profile (test cleanup)
