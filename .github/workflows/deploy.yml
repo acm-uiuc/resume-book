@@ -11,9 +11,9 @@ jobs:
     runs-on: ubuntu-latest
     name: Run Unit Tests
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
       - name: Set up Python 3.12 for testing
-        uses: actions/setup-python@v6
+        uses: actions/setup-python@v7
         with:
           python-version: 3.12
       - name: Setup Node LTS
@@ -35,12 +35,12 @@ jobs:
     environment: "AWS DEV"
     name: Deploy to AWS DEV
     steps:
-      - uses: actions/checkout@v6
-      - uses: aws-actions/setup-sam@v2
+      - uses: actions/checkout@v7
+      - uses: aws-actions/setup-sam@v3
         with:
           use-installer: true
       - name: Set up Python 3.12
-        uses: actions/setup-python@v6
+        uses: actions/setup-python@v7
         with:
           python-version: 3.12
       - uses: aws-actions/configure-aws-credentials@v5
@@ -63,7 +63,7 @@ jobs:
     environment: "Cloudflare Pages - Dev"
     steps:
       - name: Checkout
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
       - name: Setup Node LTS
         uses: actions/setup-node@v6
         with:
@@ -91,9 +91,9 @@ jobs:
     permissions:
       contents: read
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
       - name: Set up Python 3.12 for testing
-        uses: actions/setup-python@v6
+        uses: actions/setup-python@v7
         with:
           python-version: 3.12
       - name: Setup Node LTS
@@ -126,12 +126,12 @@ jobs:
       - deploy-aws-qa
     environment: "AWS PROD"
     steps:
-      - uses: actions/checkout@v6
-      - uses: aws-actions/setup-sam@v2
+      - uses: actions/checkout@v7
+      - uses: aws-actions/setup-sam@v3
         with:
           use-installer: true
       - name: Set up Python 3.12
-        uses: actions/setup-python@v6
+        uses: actions/setup-python@v7
         with:
           python-version: 3.12
       - uses: aws-actions/configure-aws-credentials@v5
@@ -154,7 +154,7 @@ jobs:
     environment: "Cloudflare Pages - Prod"
     steps:
       - name: Checkout
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
       - name: Setup Node LTS
         uses: actions/setup-node@v6
         with:
