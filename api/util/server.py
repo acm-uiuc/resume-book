@@ -68,13 +68,12 @@ S3_BUCKET = f"infra-resume-book-pdfs-{RUN_ENV if RUN_ENV != 'local' else 'dev'}"
 
 
 def shared_get_profile(username):
-    #added the function from dynamodb.py
     try:
         attended_events = get_attended_events(username)
     except Exception:
         attended_events = []
         logger.error(traceback.format_exc())
-        
+
     try:
         db_connection = get_db_connection(db_config, "resume_book_get_profile")
         with db_connection.transaction():
@@ -91,10 +90,8 @@ def shared_get_profile(username):
                 body={**DEFAULT_USER_PROFILE, "attendedEvents": attended_events},
             )
         else:
-            
             if profile_data and "resumepdfurl" in profile_data:
                 profile_data["resumePdfUrl"] = profile_data["resumepdfurl"]
-
                 del profile_data["resumepdfurl"]
             if "degrees" not in profile_data or profile_data["degrees"] == [None]:
                 profile_data["degrees"] = []
