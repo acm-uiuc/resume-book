@@ -99,6 +99,26 @@ def generate_search_query(degree_types, gpa, graduation_years, majors):
     for condition in conditions:
         query = sql.SQL("{}\n    AND {}").format(query, condition)
 
-    query = sql.SQL("{}\nGROUP BY spd.username;").format(query)
+    query = sql.SQL("{}\nGROUP BY spd.username").format(query)
+
+    return query
+
+def rank_search_query(filtered_query):
+    query = sql.SQL(
+        """
+    SELECT 
+        filtered_profiles.*,
+        re.embedding <=> %s::vector AS cosine_distance
+    FROM (
+        {filtered_query}
+    ) AS filtered_profiles
+    LEFT JOIN resume_embeddings AS re
+        ON re.username = filtered_profiles.username
+        AND re.index = 0
+    ORDER BY 
+        cosine_distance ASC NULLS LAST,
+        filtered_profiles.username ASC;
+        """
+    ).format(filtered_query=filtered_query)
 
     return query
