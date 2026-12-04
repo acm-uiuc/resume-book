@@ -174,7 +174,7 @@ Resources:
       Handler: app.lambda_handler
       MemorySize: 2048
       Role: !GetAtt ResumeBookIAMRoles.Outputs.MainFunctionRoleArn
-      Timeout: 60
+      Timeout: 900
       Environment:
         Variables:
           RunEnvironment: !Ref RunEnvironment

@@ -398,3 +398,48 @@ def recruiter_perform_download():
         content_type=content_types.APPLICATION_JSON,
         body=urls,
     )
+
+
+def list_resume_keys(s3_client, bucket, prefix="resume_", suffix=".pdf"):
+    paginator = s3_client.get_paginator("list_objects_v2")
+    keys = []
+    for page in paginator.paginate(Bucket=bucket, Prefix=prefix):
+        for obj in page.get("Contents", []):
+            key = obj["Key"]
+            if key.endswith(suffix):
+                keys.append(key)
+    return keys
+
+
+def backfill_resume_embeddings():
+    keys = list_resume_keys(s3_client, S3_BUCKET)
+    logger.info(f"[backfill] Found {len(keys)} resume(s) in s3://{S3_BUCKET}")
+
+    conn = get_db_connection(db_config, "resume_book_backfill")
+    summary = {"embedded": 0, "skipped": 0, "failed": [], "counts": {}}
+    try:
+        for key in keys:
+            username = key[len("resume_"):-len(".pdf")]
+            try:
+                resume_text, model, embedding, status = process_resume(
+                    s3_client, S3_BUCKET, db_config, username, EMBEDDING_MODEL
+                )
+                if status != "complete" or not (resume_text or "").strip():
+                    reason = "empty_text" if status == "skipped" else status
+                    summary["skipped"] += 1
+                    summary["counts"][reason] = summary["counts"].get(reason, 0) + 1
+                    logger.info(f"[backfill] SKIPPED {username}: {reason}")
+                    continue
+                with conn.cursor() as cur:
+                    upsert_resume_embedding(cur, username, resume_text, model, embedding)
+                summary["embedded"] += 1
+                logger.info(f"[backfill] OK ({summary['embedded']}) {username}")
+            except Exception as e:
+                summary["failed"].append({"username": username, "key": key, "error": str(e)})
+                logger.error(f"[backfill] FAILED {key}: {traceback.format_exc()}")
+    finally:
+        conn.close()
+
+    summary["counts"]["total_found"] = len(keys)
+    logger.info(f"[backfill] finished: {json.dumps(summary)}")
+    return summary
