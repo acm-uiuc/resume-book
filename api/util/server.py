@@ -1,5 +1,6 @@
 import traceback
 from util.dynamodb import get_attended_events
+from botocore.exceptions import BotoCoreError, ClientError
 
 from aws_lambda_powertools.event_handler import (
     APIGatewayRestResolver,
@@ -70,11 +71,12 @@ EMBEDDING_MODEL = "amazon.titan-embed-text-v2:0"
 
 
 def shared_get_profile(username):
+   
     try:
         attended_events = get_attended_events(username)
-    except Exception:
+    except (BotoCoreError, ClientError) as e:
         attended_events = []
-        logger.error(traceback.format_exc())
+        logger.error(f"Couldn't fetch attended events for {username}: {e}")
 
     try:
         db_connection = get_db_connection(db_config, "resume_book_get_profile")
@@ -89,7 +91,7 @@ def shared_get_profile(username):
             return Response(
                 status_code=200,
                 content_type=content_types.APPLICATION_JSON,
-                body={**DEFAULT_USER_PROFILE, "attendedEvents": attended_events},
+                body={**DEFAULT_USER_PROFILE, "attendedEvents": attended_events,},
             )
         else:
             if profile_data and "resumepdfurl" in profile_data:
