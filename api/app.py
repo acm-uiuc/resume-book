@@ -10,7 +10,6 @@ def lambda_handler(event: dict, context: LambdaContext) -> dict:
     if 'action' in event and event['action'] == "warmer":
         return {"instanceId": instance_id}
 
-    # For backfilling, change the ResumeBookApiLambdaFunction timeout to 900 in cloudformation/main.yml
     if 'action' in event and event['action'] == "backfill":
         summary = backfill_resume_embeddings()
         return {
