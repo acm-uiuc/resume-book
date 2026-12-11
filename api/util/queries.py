@@ -115,6 +115,7 @@ def rank_search_query(filtered_query):
     LEFT JOIN resume_embeddings AS re
         ON re.username = filtered_profiles.username
         AND re.index = 0
+        AND re.model = %s
     ORDER BY 
         cosine_distance ASC NULLS LAST,
         filtered_profiles.username ASC;

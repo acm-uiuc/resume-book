@@ -14,6 +14,7 @@ export interface Filters {
   graduationYears: string[];
   majors: string[];
   skills?: string[];
+  semantic_query?: string;
 }
 
 const DegreeFilter: React.FC<DegreeFilterProps> = ({ onFilter }) => {

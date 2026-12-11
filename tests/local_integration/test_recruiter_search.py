@@ -52,9 +52,9 @@ def profiles(db_connection, server, monkeypatch):
             ("excluded", QUERY_VECTOR),
         ]:
             cur.execute(
-                """INSERT INTO resume_embeddings (username, text, hash, embedding)
-                   VALUES (%s, 'resume', 'test', %s::vector)""",
-                (username, vector),
+                """INSERT INTO resume_embeddings (username, text, hash, model, embedding)
+                   VALUES (%s, 'resume', 'test', %s, %s::vector)""",
+                (username, server.EMBEDDING_MODEL, vector),
             )
     monkeypatch.setattr(server, "get_db_connection", Mock(return_value=db_connection))
     return db_connection
@@ -102,6 +102,27 @@ def test_all_eligible_profiles_unranked(server, profiles):
     assert status == 200
     assert [row["username"] for row in rows] == ["a-missing", "b-far", "z-close"]
     assert all(row["cosineDistance"] is None for row in rows)
+
+
+def test_stale_model_embeddings_unranked(server, profiles):
+    profiles.execute(
+        "UPDATE pg_temp.resume_embeddings SET model = 'old-model' WHERE username = 'z-close'"
+    )
+
+    status, rows = post_search(server, {"semantic_query": "data pipelines"})
+
+    assert status == 200
+    assert [row["username"] for row in rows] == ["b-far", "a-missing", "z-close"]
+    assert [row["cosineDistance"] for row in rows] == [1.0, None, None]
+
+
+def test_search_error_hides_details(server, profiles):
+    server.embed_texts.side_effect = RuntimeError("arn:aws:lambda:secret")
+
+    status, body = post_search(server, {"semantic_query": "data pipelines"})
+
+    assert status == 500
+    assert body == {"message": "Error performing profile search"}
 
 
 def test_no_profiles_pass_filters(server, profiles):

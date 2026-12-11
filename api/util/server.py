@@ -340,9 +340,11 @@ def recruiter_perform_search():
         params = None
         semantic_query = data["semantic_query"]
         if (semantic_query):
-            search_embedding = embed_texts([semantic_query], get_lambda_client())[0]
+            search_embedding = embed_texts(
+                [semantic_query], get_lambda_client(read_timeout=20)
+            )[0]
             search_query = rank_search_query(search_query)
-            params = [search_embedding]
+            params = [search_embedding, EMBEDDING_MODEL]
         db_connection = get_db_connection(db_config, "resume_book_recruiter_search")
         with db_connection.transaction():
             with db_connection.cursor(row_factory=dict_row) as cur:
@@ -361,7 +363,7 @@ def recruiter_perform_search():
         return Response(
             status_code=500,
             content_type=content_types.APPLICATION_JSON,
-            body={"message": "Error performing profile search", "details": str(e)},
+            body={"message": "Error performing profile search"},
         )
     return Response(
         status_code=200,
@@ -399,7 +401,7 @@ def recruiter_perform_download():
         return Response(
             status_code=500,
             content_type=content_types.APPLICATION_JSON,
-            body={"message": "Error performing profile search", "details": str(e)},
+            body={"message": "Error performing profile search"},
         )
     return Response(
         status_code=200,
