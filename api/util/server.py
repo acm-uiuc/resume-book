@@ -18,9 +18,11 @@ from util.queries import (
     INSERT_BASE_PROFILE,
     INSERT_DEGREES,
     generate_search_query,
+    rank_search_query
 )
 from util.postgres import get_db_connection
 from util.resume import process_resume, upsert_resume_embedding
+from util.embeddings import embed_texts, get_lambda_client
 from util.structs import (
     DEFAULT_USER_PROFILE,
     MassDownloadResumesRequest,
@@ -333,12 +335,20 @@ def recruiter_perform_search():
     try:
         data = ProfileSearchRequest(**json_body).model_dump()
         search_query = generate_search_query(
-            data["degreeOptions"], data["gpa"], data["graduationYears"], data["majors"]
+            data["degreeTypes"], data["gpa"], data["graduationYears"], data["majors"]
         )
+        params = None
+        semantic_query = data["semantic_query"]
+        if (semantic_query):
+            search_embedding = embed_texts(
+                [semantic_query], get_lambda_client(read_timeout=20)
+            )[0]
+            search_query = rank_search_query(search_query)
+            params = [search_embedding, EMBEDDING_MODEL]
         db_connection = get_db_connection(db_config, "resume_book_recruiter_search")
         with db_connection.transaction():
             with db_connection.cursor(row_factory=dict_row) as cur:
-                cur.execute(search_query)
+                cur.execute(search_query, params)
                 search_result = [
                     convert_dict_keys_snake_to_camel(x) for x in cur.fetchall()
                 ]
@@ -353,7 +363,7 @@ def recruiter_perform_search():
         return Response(
             status_code=500,
             content_type=content_types.APPLICATION_JSON,
-            body={"message": "Error performing profile search", "details": str(e)},
+            body={"message": "Error performing profile search"},
         )
     return Response(
         status_code=200,
@@ -391,7 +401,7 @@ def recruiter_perform_download():
         return Response(
             status_code=500,
             content_type=content_types.APPLICATION_JSON,
-            body={"message": "Error performing profile search", "details": str(e)},
+            body={"message": "Error performing profile search"},
         )
     return Response(
         status_code=200,

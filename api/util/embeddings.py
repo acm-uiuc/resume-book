@@ -1,7 +1,7 @@
 import os, json, boto3
 from botocore.config import Config
 
-_lambda_client = None
+_lambda_clients = {}
 
 MAX_TEXT_CHARS = 30000
 MAX_BATCH_SIZE = 8
@@ -28,13 +28,12 @@ def embed_texts(texts, client):
     
     return embeddings
 
-def get_lambda_client():
-    global _lambda_client
-    if _lambda_client is None:
-        _lambda_client = boto3.client("lambda", config=Config(
+def get_lambda_client(read_timeout=40):
+    if read_timeout not in _lambda_clients:
+        _lambda_clients[read_timeout] = boto3.client("lambda", config=Config(
             use_dualstack_endpoint=True,
             connect_timeout=5,
-            read_timeout=40,
+            read_timeout=read_timeout,
             retries={"mode": "standard", "total_max_attempts": 1},
         ))
-    return _lambda_client
+    return _lambda_clients[read_timeout]
