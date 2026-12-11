@@ -1,6 +1,6 @@
 import json
 from aws_lambda_powertools.utilities.typing import LambdaContext
-from util.server import app
+from util.server import app, backfill_resume_embeddings
 from util.logging import configure_request_id, get_logger
 import traceback
 import uuid
@@ -9,6 +9,15 @@ instance_id = str(uuid.uuid1())
 def lambda_handler(event: dict, context: LambdaContext) -> dict:
     if 'action' in event and event['action'] == "warmer":
         return {"instanceId": instance_id}
+
+    if 'action' in event and event['action'] == "backfill":
+        summary = backfill_resume_embeddings()
+        return {
+            "statusCode": 200,
+            "headers": {"Content-Type": "application/json"},
+            "body": json.dumps(summary),
+        }
+
     request_id = event["requestContext"]["requestId"]
     ctx = event["requestContext"]
     configure_request_id(request_id)  # Configure the logger with the request ID
