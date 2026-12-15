@@ -110,6 +110,15 @@ Resources:
                   - !Sub arn:aws:secretsmanager:${AWS::Region}:${AWS::AccountId}:secret:infra-resume-book-db-config*
           PolicyName: lambda-db-secrets
         - PolicyDocument:
+            Version: 2012-10-17
+            Statement:
+              - Action:
+                  - dynamodb:Query
+                Effect: Allow
+                Resource:
+                  - !Sub arn:aws:dynamodb:us-east-2:${AWS::AccountId}:table/infra-core-api-events-rsvp/index/UserIdIndex
+          PolicyName: lambda-core-rsvp-read
+        - PolicyDocument:
             Version: "2012-10-17"
             Statement:
               - Action:

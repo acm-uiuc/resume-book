@@ -1,4 +1,7 @@
 import traceback
+from util.dynamodb import get_attended_events
+from botocore.exceptions import BotoCoreError, ClientError
+
 from aws_lambda_powertools.event_handler import (
     APIGatewayRestResolver,
     CORSConfig,
@@ -70,6 +73,13 @@ EMBEDDING_MODEL = "amazon.titan-embed-text-v2:0"
 
 
 def shared_get_profile(username):
+   
+    try:
+        attended_events = get_attended_events(username)
+    except (BotoCoreError, ClientError) as e:
+        attended_events = []
+        logger.error(f"Couldn't fetch attended events for {username}: {e}")
+
     try:
         db_connection = get_db_connection(db_config, "resume_book_get_profile")
         with db_connection.transaction():
@@ -83,7 +93,7 @@ def shared_get_profile(username):
             return Response(
                 status_code=200,
                 content_type=content_types.APPLICATION_JSON,
-                body=DEFAULT_USER_PROFILE,
+                body={**DEFAULT_USER_PROFILE, "attendedEvents": attended_events,},
             )
         else:
             if profile_data and "resumepdfurl" in profile_data:
@@ -106,6 +116,7 @@ def shared_get_profile(username):
         profile_data["resumePdfUrl"] = create_presigned_url_from_s3_url(
             s3_client, profile_data["resumePdfUrl"]
         )
+    profile_data["attendedEvents"] = attended_events
     return Response(
         status_code=200, content_type=content_types.APPLICATION_JSON, body=profile_data
     )
@@ -132,6 +143,7 @@ def student_post_profile():
     json_body: dict = app.current_event.json_body or {}
     if "defaultResponse" in json_body:
         del json_body["defaultResponse"]
+    json_body.pop("attendedEvents", None)
     json_body["name"] = json_body["name"].lstrip()
     if "email" not in json_body or json_body["email"] == "":
         json_body["email"] = email
